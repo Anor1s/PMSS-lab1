@@ -30,10 +30,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cargotiltmonitor.ml.AiInsightsCard
+import com.example.cargotiltmonitor.ml.AiState
 
 @Composable
 fun MonitorScreen(vm: MonitorViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val ai by vm.ai.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -45,12 +48,12 @@ fun MonitorScreen(vm: MonitorViewModel) {
         }
     }
 
-    MonitorContent(state = state, onAction = vm::onAction)
+    MonitorContent(state = state, ai = ai, onAction = vm::onAction)
 }
 
 // Чиста функція: State на вході, жодної логіки — лише малювання.
 @Composable
-fun MonitorContent(state: MonitorState, onAction: (MonitorAction) -> Unit) {
+fun MonitorContent(state: MonitorState, ai: AiState, onAction: (MonitorAction) -> Unit) {
     val (statusText, color) = when (state.status) {
         MonitorStatus.NORMAL -> "НОРМА" to Color(0xFF2E7D32)
         MonitorStatus.WARNING -> "ПОПЕРЕДЖЕННЯ" to Color(0xFFF9A825)
@@ -94,6 +97,10 @@ fun MonitorContent(state: MonitorState, onAction: (MonitorAction) -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Text(statusText, fontSize = 32.sp, color = color)
+
+        // Блок «AI Insights» (ЛР №6)
+        Spacer(Modifier.height(16.dp))
+        AiInsightsCard(ai)
 
         // Індикатор «Хмарна синхронізація»
         Spacer(Modifier.height(16.dp))

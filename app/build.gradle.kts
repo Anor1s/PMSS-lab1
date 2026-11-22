@@ -34,6 +34,10 @@ android {
     }
     buildFeatures {
         compose = true
+        mlModelBinding = true
+    }
+    androidResources {
+        noCompress += "tflite"
     }
 }
 
@@ -61,4 +65,7 @@ dependencies {
     // Room (ЛР №5)
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
+
+    // TensorFlow Lite (ЛР №6)
+    implementation(libs.tensorflow.lite)
 }
