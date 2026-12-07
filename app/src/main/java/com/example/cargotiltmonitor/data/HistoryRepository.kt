@@ -1,6 +1,5 @@
 package com.example.cargotiltmonitor.data
 
-import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,13 +20,4 @@ class HistoryRepository(private val dao: SensorDao) {
     }
 
     suspend fun clear() = withContext(Dispatchers.IO) { dao.clear() }
-}
-
-// Один репозиторій історії на весь додаток
-object HistoryRepositories {
-    @Volatile private var instance: HistoryRepository? = null
-
-    fun get(context: Context): HistoryRepository = instance ?: synchronized(this) {
-        instance ?: HistoryRepository(AppDatabase.getInstance(context).sensorDao()).also { instance = it }
-    }
 }

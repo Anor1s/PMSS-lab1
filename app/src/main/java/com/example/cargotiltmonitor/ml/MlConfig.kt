@@ -10,7 +10,6 @@ object MlConfig {
     const val ANOMALY_HOLD_MS = 3000L      // скільки тримати актуатори після аномалії
     const val FAST_WRITE_INTERVAL_MS = 250L // частота запису в БД при русі (ЛР №5)
 
-    // Порядок збігається з виходом моделі
     val LABELS = listOf("Спокій", "Рух", "Аномалія")
     const val IDX_MOTION = 1
     const val IDX_ANOMALY = 2

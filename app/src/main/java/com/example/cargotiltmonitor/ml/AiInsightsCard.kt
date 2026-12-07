@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 
 private val classColors = listOf(Color(0xFF2E7D32), Color(0xFF1565C0), Color(0xFFC62828))
 
-// Блок «AI Insights»: чиста функція стану
 @Composable
 fun AiInsightsCard(state: AiState, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth()) {

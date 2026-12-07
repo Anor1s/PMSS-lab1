@@ -5,19 +5,18 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [SensorRecord::class], version = 1, exportSchema = false)
+@Database(entities = [SensorRecord::class, PendingUpload::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
-
     abstract fun sensorDao(): SensorDao
+    abstract fun pendingDao(): PendingDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
 
-        // Синглтон: одна база на весь додаток
         fun getInstance(context: Context): AppDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(
-                context.applicationContext, AppDatabase::class.java, "cargo_tilt.db"
-            ).build().also { instance = it }
+            instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "cargo_tilt.db")
+                .fallbackToDestructiveMigration(true) // версія 1 → 2: стара історія очиститься
+                .build().also { instance = it }
         }
     }
 }

@@ -8,14 +8,12 @@ import java.nio.channels.FileChannel
 
 data class Classification(val index: Int, val confidence: Float, val probs: List<Float>)
 
-// Обгортка над TensorFlow Lite: вхід [1, 20, 3] (g), вихід [1, 3] (ймовірності класів)
 class ActivityClassifier(context: Context) : AutoCloseable {
 
     private val interpreter = Interpreter(loadModelFile(context))
     private val output = Array(1) { FloatArray(MlConfig.LABELS.size) }
     private var closed = false
 
-    // Вікно у вигляді плоского масиву [x0,y0,z0, x1,y1,z1, ...] в одиницях g
     @Synchronized
     fun classify(window: FloatArray): Classification {
         check(!closed) { "Classifier closed" }

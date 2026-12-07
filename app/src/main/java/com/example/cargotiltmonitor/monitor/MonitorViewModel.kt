@@ -1,18 +1,19 @@
 package com.example.cargotiltmonitor.monitor
 
-import android.app.Application
 import android.os.SystemClock
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cargotiltmonitor.actuators.ActuatorConfig
 import com.example.cargotiltmonitor.actuators.Decision
 import com.example.cargotiltmonitor.actuators.DecisionEngine
 import com.example.cargotiltmonitor.actuators.SmartActuator
 import com.example.cargotiltmonitor.data.HistoryConfig
-import com.example.cargotiltmonitor.data.HistoryRepositories
+import com.example.cargotiltmonitor.data.HistoryRepository
+import com.example.cargotiltmonitor.data.OutboxConfig
+import com.example.cargotiltmonitor.data.OutboxRepository
 import com.example.cargotiltmonitor.data.SensorRecord
-import com.example.cargotiltmonitor.helpers.BleHub
 import com.example.cargotiltmonitor.helpers.BleProfile
+import com.example.cargotiltmonitor.helpers.IBleConnector
 import com.example.cargotiltmonitor.helpers.NetworkChecker
 import com.example.cargotiltmonitor.helpers.SensorReader
 import com.example.cargotiltmonitor.ml.ActivityClassifier
@@ -20,10 +21,14 @@ import com.example.cargotiltmonitor.ml.AiState
 import com.example.cargotiltmonitor.ml.CircularBuffer
 import com.example.cargotiltmonitor.ml.Classification
 import com.example.cargotiltmonitor.ml.MlConfig
-import com.example.cargotiltmonitor.repository.AppRepositories
+import com.example.cargotiltmonitor.processing.MovingAverage
 import com.example.cargotiltmonitor.repository.CloudConfig
 import com.example.cargotiltmonitor.repository.RemoteCommand
 import com.example.cargotiltmonitor.repository.SensorReading
+import com.example.cargotiltmonitor.repository.SensorRepository
+import com.example.cargotiltmonitor.scenario.ScenarioEngine
+import com.example.cargotiltmonitor.scenario.ScenarioStore
+import com.example.cargotiltmonitor.scenario.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -31,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,7 +48,18 @@ import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sqrt
 
-class MonitorViewModel(app: Application) : AndroidViewModel(app) {
+// Залежності передаються через конструктор (Manual DI, див. AppContainer)
+class MonitorViewModel(
+    private val sensorReader: SensorReader,
+    private val network: NetworkChecker,
+    private val cloud: SensorRepository,
+    private val history: HistoryRepository,
+    private val outbox: OutboxRepository,
+    private val actuator: SmartActuator,
+    private val classifier: ActivityClassifier?,
+    private val scenarioStore: ScenarioStore,
+    private val ble: IBleConnector
+) : ViewModel() {
 
     companion object {
         // Порогові значення (градуси)
@@ -50,14 +67,10 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         const val DANGER_ANGLE = 30f
     }
 
-    private val sensorReader = SensorReader(app)
-    private val network = NetworkChecker(app)
-    private val repository = AppRepositories.sensors
-    private val history = HistoryRepositories.get(app)
-    private val actuator = SmartActuator(app)
     private val engine = DecisionEngine()
-    private val classifier: ActivityClassifier? = runCatching { ActivityClassifier(app) }.getOrNull()
     private val window = CircularBuffer(MlConfig.WINDOW_SIZE)
+    private val filter = MovingAverage()
+    private val scenarioActive = BooleanArray(ActuatorType.entries.size)
 
     private val _state = MutableStateFlow(MonitorState(flashAvailable = actuator.canFlash))
     val state: StateFlow<MonitorState> = _state.asStateFlow()
@@ -83,6 +96,12 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private var aiUntil = 0L
     private var lastRemote = RemoteCommand()
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+    init {
+        // Лічильник черги береться напряму з Room: після перезапуску додатка він не втрачається
+        viewModelScope.launch { outbox.count.collect { n -> _state.update { it.copy(pendingCount = n) } } }
+        viewModelScope.launch { flushLoop() }
+    }
 
     // ЄДИНИЙ вхід у ViewModel
     fun onAction(action: MonitorAction) {
@@ -113,22 +132,25 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         inferJob?.cancel()
         inferJob = null
         window.clear()
+        filter.reset()
         _ai.value = AiState(unavailable = classifier == null)
         actuator.release()
         autoActive = false
         aiActuating = false
         aiUntil = 0L
+        scenarioActive.fill(false)
         lastRemote = RemoteCommand()
         _state.update { it.copy(isRunning = false, lamp = false, siren = false, flashlight = false) }
     }
 
     override fun onCleared() {
         actuator.release()
-        classifier?.close()
     }
 
     private fun onReading(x: Float, y: Float, z: Float) {
-        val tilt = calculateTilt(x, y, z)
+        // Шумопоглинання: кут і пороги рахуємо за згладженими значеннями (ML отримує сирі — йому потрібні різкі зміни)
+        filter.add(x, y, z)
+        val tilt = calculateTilt(filter.x, filter.y, filter.z)
         val status = statusFor(tilt)
         val previous = _state.value.status
 
@@ -137,23 +159,47 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         // Разова подія: тільки в момент переходу в стан НЕБЕЗПЕКА
         if (status == MonitorStatus.DANGER && previous != MonitorStatus.DANGER) {
             message("Небезпека! Нахил понад ${DANGER_ANGLE.toInt()}°")
-            viewModelScope.launch { BleHub.connector.sendData(BleProfile.CMD_ALARM_ON) } // команда на смарт-хаб (ЛР №2)
+            viewModelScope.launch { ble.sendData(BleProfile.CMD_ALARM_ON) } // команда на смарт-хаб (ЛР №2)
         }
 
         // Локальне автоматичне керування (ЛР №4)
         when (engine.decide(tilt, autoActive)) {
             Decision.ACTIVATE -> { autoActive = true; setAll(true) }
-            Decision.RELEASE -> { autoActive = false; if (!aiActuating) setAll(false) }
+            Decision.RELEASE -> { autoActive = false; if (!aiActuating) releaseUnlessHeld() }
             Decision.KEEP -> Unit
         }
 
+        applyScenarios(tilt)
         feedAi(x, y, z)
         releaseAiIfExpired()
         maybeRecord(tilt)
         maybeUpload(x, y, z, tilt)
     }
 
-    // ML (ЛР №6): вимір → кільцевий буфер (20 Гц) → inference у Dispatchers.Default
+    // Smart-сценарії користувача (ЛР №7): «якщо кут > X, увімкнути пристрій»
+    private fun applyScenarios(tilt: Float) {
+        val rules = scenarioStore.rules.value
+        ActuatorType.entries.forEach { type ->
+            val rule = rules.firstOrNull { it.type == type && it.enabled }
+            val was = scenarioActive[type.ordinal]
+            val now = rule != null && ScenarioEngine.isActive(tilt, rule.thresholdDeg, was)
+            if (now == was) return@forEach
+            scenarioActive[type.ordinal] = now
+            if (now) {
+                setActuator(type, true)
+                message("Сценарій: кут > ${rule!!.thresholdDeg.toInt()}° → ${type.label()}")
+            } else if (!autoActive && !aiActuating) {
+                setActuator(type, false)
+            }
+        }
+    }
+
+    // Вимикає всі пристрої, крім тих, що утримуються активним сценарієм
+    private fun releaseUnlessHeld() {
+        ActuatorType.entries.forEach { if (!scenarioActive[it.ordinal]) setActuator(it, false) }
+    }
+
+    // ML (ЛР №6)
     private fun feedAi(x: Float, y: Float, z: Float) {
         val model = classifier ?: return
         val now = SystemClock.elapsedRealtime()
@@ -176,7 +222,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onClassification(r: Classification) {
         _ai.value = AiState(index = r.index, confidence = r.confidence, probs = r.probs, fill = MlConfig.WINDOW_SIZE)
-        // «Аномалія» → актуатори (ЛР №4), тримаємо ANOMALY_HOLD_MS
+
         if (r.index == MlConfig.IDX_ANOMALY && r.confidence >= MlConfig.MIN_CONFIDENCE) {
             aiUntil = SystemClock.elapsedRealtime() + MlConfig.ANOMALY_HOLD_MS
             if (!aiActuating) {
@@ -190,7 +236,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private fun releaseAiIfExpired() {
         if (aiActuating && SystemClock.elapsedRealtime() >= aiUntil) {
             aiActuating = false
-            if (!autoActive) setAll(false)
+            if (!autoActive) releaseUnlessHeld()
         }
     }
 
@@ -206,7 +252,8 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
         lastRecordAt = now
         lastRecordTilt = tilt
-        val record = SensorRecord(timestamp = System.currentTimeMillis(), sensorValue = tilt, actionTriggered = autoActive || aiActuating)
+        val active = autoActive || aiActuating || scenarioActive.any { it }
+        val record = SensorRecord(timestamp = System.currentTimeMillis(), sensorValue = tilt, actionTriggered = active)
         viewModelScope.launch { history.add(record) }
     }
 
@@ -234,7 +281,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         if (CloudConfig.COMMAND_URL.contains("PASTE")) return
         while (true) {
             if (network.isOnline()) {
-                repository.fetchCommand().onSuccess { applyRemote(it) }
+                cloud.fetchCommand().onSuccess { applyRemote(it) }
             }
             delay(CloudConfig.POLL_INTERVAL_MS)
         }
@@ -266,26 +313,46 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         uploadJob = viewModelScope.launch { upload(SensorReading(x, y, z, tilt)) }
     }
 
+    // Немає мережі або помилка → запис іде в чергу Room (Offline-first), інакше — одразу в хмару
     private suspend fun upload(reading: SensorReading) {
         if (!network.isOnline()) {
-            markUnsent(SyncStatus.PENDING, "Немає інтернету: дані в статусі Pending")
+            enqueue(reading, SyncStatus.PENDING, "Немає інтернету: запис у черзі (Pending)")
             return
         }
-        val result = repository.save(reading)
+        val result = cloud.save(reading)
         if (result.isSuccess) {
+            val left = _state.value.pendingCount
             _state.update {
-                it.copy(syncStatus = SyncStatus.SYNCED, lastSync = timeFormat.format(Date()), pendingCount = 0)
+                it.copy(
+                    syncStatus = if (left > 0) SyncStatus.PENDING else SyncStatus.SYNCED,
+                    lastSync = timeFormat.format(Date())
+                )
             }
         } else {
-            markUnsent(SyncStatus.ERROR, "Помилка хмари: ${result.exceptionOrNull()?.javaClass?.simpleName}")
+            enqueue(reading, SyncStatus.ERROR, "Помилка хмари: ${result.exceptionOrNull()?.javaClass?.simpleName}")
         }
     }
 
     // Повідомлення лише при зміні статусу, щоб не засмічувати екран
-    private fun markUnsent(status: SyncStatus, text: String) {
+    private suspend fun enqueue(reading: SensorReading, status: SyncStatus, text: String) {
+        outbox.add(reading).onFailure { message("Не вдалося записати в чергу: ${it.javaClass.simpleName}") }
         val previous = _state.value.syncStatus
-        _state.update { it.copy(syncStatus = status, pendingCount = it.pendingCount + 1) }
+        _state.update { it.copy(syncStatus = status) }
         if (previous != status) message(text)
+    }
+
+    // Фонове скидання черги: коли мережа повернулась і є що відправляти
+    private suspend fun flushLoop() {
+        while (true) {
+            delay(OutboxConfig.FLUSH_INTERVAL_MS)
+            if (_state.value.pendingCount == 0 || !network.isOnline()) continue
+            val sent = outbox.flush(cloud)
+            if (sent == 0) continue
+            if (outbox.count.first() == 0) {
+                _state.update { it.copy(syncStatus = SyncStatus.SYNCED, lastSync = timeFormat.format(Date())) }
+                message("Мережа відновлена: синхронізовано $sent записів")
+            }
+        }
     }
 
     // Кут між вектором тяжіння та віссю Y (від вертикалі), в градусах

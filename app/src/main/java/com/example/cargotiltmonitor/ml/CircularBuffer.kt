@@ -1,6 +1,5 @@
 package com.example.cargotiltmonitor.ml
 
-// Кільцевий буфер: зберігає останні `size` вимірів (x, y, z), нові витісняють найстаріші
 class CircularBuffer(private val size: Int) {
     private val data = FloatArray(size * 3)
     private var head = 0
@@ -16,7 +15,7 @@ class CircularBuffer(private val size: Int) {
         if (count < size) count++
     }
 
-    // Копія вікна від найстарішого до найновішого: [x0,y0,z0, x1,y1,z1, ...]
+    // Копія вікна від найстарішого до найновішого
     fun toArray(): FloatArray {
         val out = FloatArray(count * 3)
         val start = if (isFull) head else 0

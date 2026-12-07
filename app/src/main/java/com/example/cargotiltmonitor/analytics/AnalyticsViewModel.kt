@@ -1,10 +1,9 @@
 package com.example.cargotiltmonitor.analytics
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cargotiltmonitor.data.HistoryConfig
-import com.example.cargotiltmonitor.data.HistoryRepositories
+import com.example.cargotiltmonitor.data.HistoryRepository
 import com.example.cargotiltmonitor.data.SensorRecord
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,9 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-class AnalyticsViewModel(app: Application) : AndroidViewModel(app) {
-
-    private val repository = HistoryRepositories.get(app)
+class AnalyticsViewModel(private val repository: HistoryRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(AnalyticsState())
     val state: StateFlow<AnalyticsState> = _state.asStateFlow()
