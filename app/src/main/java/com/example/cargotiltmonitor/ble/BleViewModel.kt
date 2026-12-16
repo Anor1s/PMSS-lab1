@@ -2,13 +2,6 @@ package com.example.cargotiltmonitor.ble
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.cargotiltmonitor.helpers.BleDevice
-import com.example.cargotiltmonitor.helpers.BleHub
-import com.example.cargotiltmonitor.helpers.BleLog
-import com.example.cargotiltmonitor.helpers.BleProfile
-import com.example.cargotiltmonitor.helpers.BleStatus
-import com.example.cargotiltmonitor.helpers.IBleConnector
-import com.example.cargotiltmonitor.helpers.IBleScanner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow

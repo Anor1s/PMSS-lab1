@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.ble
 
 import java.util.UUID
 

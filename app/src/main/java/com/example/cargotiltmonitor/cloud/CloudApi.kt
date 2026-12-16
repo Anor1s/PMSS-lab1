@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.repository
+package com.example.cargotiltmonitor.cloud
 
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor

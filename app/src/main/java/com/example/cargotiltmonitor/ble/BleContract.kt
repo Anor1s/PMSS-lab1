@@ -1,8 +1,5 @@
 package com.example.cargotiltmonitor.ble
 
-import com.example.cargotiltmonitor.helpers.BleDevice
-import com.example.cargotiltmonitor.helpers.BleStatus
-
 data class BleState(
     val status: BleStatus = BleStatus.IDLE,
     val devices: List<BleDevice> = emptyList(),

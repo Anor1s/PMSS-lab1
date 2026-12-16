@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.ble
 
 import android.util.Log
 import java.text.SimpleDateFormat

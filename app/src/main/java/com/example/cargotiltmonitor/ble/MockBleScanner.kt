@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.ble
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

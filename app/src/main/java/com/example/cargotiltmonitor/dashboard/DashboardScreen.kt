@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.cargotiltmonitor.helpers.BleStatus
+import com.example.cargotiltmonitor.ble.BleStatus
 import com.example.cargotiltmonitor.ml.AiInsightsCard
 import com.example.cargotiltmonitor.ml.AiState
 import com.example.cargotiltmonitor.monitor.ActuatorType

@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.repository
+package com.example.cargotiltmonitor.cloud
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +28,4 @@ class SensorRepository(private val api: CloudApi) {
             Result.failure(e)
         }
     }
-}
-
-// Один репозиторій на весь додаток
-object AppRepositories {
-    val sensors: SensorRepository by lazy { SensorRepository(CloudClient.api) }
 }

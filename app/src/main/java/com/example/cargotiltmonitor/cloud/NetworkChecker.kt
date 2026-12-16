@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.cloud
 
 import android.content.Context
 import android.net.ConnectivityManager

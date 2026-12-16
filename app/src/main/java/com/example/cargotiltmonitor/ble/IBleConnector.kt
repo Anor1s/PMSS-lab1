@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.ble
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow

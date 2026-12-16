@@ -3,7 +3,7 @@ package com.example.cargotiltmonitor.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cargotiltmonitor.data.HistoryRepository
-import com.example.cargotiltmonitor.helpers.IBleConnector
+import com.example.cargotiltmonitor.ble.IBleConnector
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine

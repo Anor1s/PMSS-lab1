@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.repository
+package com.example.cargotiltmonitor.cloud
 
 object CloudConfig {
 

@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.cargotiltmonitor.helpers.BleProfile
 
 @Composable
 fun BleScreen(vm: BleViewModel) {

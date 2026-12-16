@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.ble
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay

@@ -5,13 +5,13 @@ import com.example.cargotiltmonitor.actuators.SmartActuator
 import com.example.cargotiltmonitor.data.AppDatabase
 import com.example.cargotiltmonitor.data.HistoryRepository
 import com.example.cargotiltmonitor.data.OutboxRepository
-import com.example.cargotiltmonitor.helpers.BleHub
-import com.example.cargotiltmonitor.helpers.IBleConnector
-import com.example.cargotiltmonitor.helpers.NetworkChecker
-import com.example.cargotiltmonitor.helpers.SensorReader
+import com.example.cargotiltmonitor.ble.BleHub
+import com.example.cargotiltmonitor.ble.IBleConnector
+import com.example.cargotiltmonitor.cloud.NetworkChecker
+import com.example.cargotiltmonitor.sensor.SensorReader
 import com.example.cargotiltmonitor.ml.ActivityClassifier
-import com.example.cargotiltmonitor.repository.CloudClient
-import com.example.cargotiltmonitor.repository.SensorRepository
+import com.example.cargotiltmonitor.cloud.CloudClient
+import com.example.cargotiltmonitor.cloud.SensorRepository
 import com.example.cargotiltmonitor.scenario.ScenarioStore
 
 // Manual DI: усі залежності створюються в одному місці й передаються у ViewModel через конструктор

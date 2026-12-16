@@ -1,4 +1,4 @@
-package com.example.cargotiltmonitor.helpers
+package com.example.cargotiltmonitor.sensor
 
 import android.content.Context
 import android.hardware.Sensor

@@ -1,7 +1,7 @@
 package com.example.cargotiltmonitor.data
 
-import com.example.cargotiltmonitor.repository.SensorReading
-import com.example.cargotiltmonitor.repository.SensorRepository
+import com.example.cargotiltmonitor.cloud.SensorReading
+import com.example.cargotiltmonitor.cloud.SensorRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
